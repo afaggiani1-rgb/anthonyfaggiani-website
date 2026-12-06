@@ -1,0 +1,1 @@
+document.querySelector('#copy-email').addEventListener('click',async()=>{const status=document.querySelector('#copy-status');try{await navigator.clipboard.writeText('afaggiani1@gmail.com');status.textContent='Email address copied.';}catch{status.textContent='Select and copy the email address above.';}});

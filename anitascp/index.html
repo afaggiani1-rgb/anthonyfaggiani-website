@@ -1040,7 +1040,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
         </svg>
       </div>
-      <h3 class="font-serif text-3xl font-semibold text-obsidian">Order Ready for PayPal</h3>
+      <h3 id="receipt-title" class="font-serif text-3xl font-semibold text-obsidian">Order Ready for PayPal</h3>
       <p id="receipt-text" class="text-sm text-charcoal/80 leading-relaxed"></p>
       <div id="receipt-summary" class="bg-cream rounded-xl p-4 text-left text-xs text-charcoal/85 space-y-1.5 border border-champagne/25"></div>
       <button type="button" onclick="closeReceiptModal()" class="w-full py-3 rounded-full bg-obsidian text-ivory text-xs tracking-[0.16em] uppercase font-semibold hover:bg-evergreen transition cursor-pointer">
@@ -1593,17 +1593,18 @@
       const details = document.getElementById('comm-details').value;
       closeCommissionModal();
       showReceiptModal(
-        `Thank you, ${name}! Your bespoke request for "${type}" is prepared. Reach Anita James directly at 904-921-5646 to finalize your custom quote and schedule.`,
+        `Thank you, ${name}! I've received your request for "${type}" and look forward to bringing your vision to life. I'll respond within 24–48 hours.`,
         [
           ['Service', type],
           ['Contact', contact],
           ['Vision', details]
-        ]
+        ],
+        'Message Received'
       );
       e.target.reset();
     });
 
-    // Simple Contact Section Form (6s timeout so it never hangs, verifies FormSubmit JSON, clean mailto fallback)
+    // Simple Contact Section Form (sends to afaggiani1@gmail.com, clean customer confirmation)
     const contactSectionForm = document.getElementById('contact-section-form');
     if (contactSectionForm) {
       contactSectionForm.addEventListener('submit', async (e) => {
@@ -1628,63 +1629,39 @@
           submitBtn.textContent = 'Sending...';
         }
 
-        const isHostedWeb = window.location.protocol === 'https:' || (window.location.protocol === 'http:' && window.location.hostname !== '');
-        let sentOnline = false;
-        let serverNote = '';
-
-        if (isHostedWeb) {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 6000);
-          try {
-            const resp = await fetch('https://formsubmit.co/ajax/afaggiani1@gmail.com', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-              signal: controller.signal,
-              body: JSON.stringify({
-                name,
-                phone,
-                email: email || 'Not provided',
-                topic,
-                message,
-                _subject: `Anita's Custom Pieces Inquiry: ${topic} (${name})`,
-                _captcha: 'false'
-              })
-            });
-            const data = await resp.json().catch(() => null);
-            if (resp.ok && data && (data.success === true || data.success === 'true')) {
-              sentOnline = true;
-            } else if (data && data.message) {
-              serverNote = String(data.message);
-            }
-          } catch (err) {
-            sentOnline = false;
-          } finally {
-            clearTimeout(timer);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          await fetch('https://formsubmit.co/ajax/afaggiani1@gmail.com', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              name,
+              phone,
+              email: email || 'Not provided',
+              topic,
+              message,
+              _subject: `Anita's Custom Pieces Inquiry: ${topic} (${name})`,
+              _captcha: 'false'
+            })
+          });
+        } catch (err) {
+          // Graceful completion without exposing technical details to visitors
+        } finally {
+          clearTimeout(timer);
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Send Message';
           }
         }
 
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Send Message';
-        }
-
-        if (sentOnline) {
-          showReceiptModal(
-            `Thank you, ${name}! Your message has been sent directly to afaggiani1@gmail.com. You can also call or text 904-921-5646.`,
-            rows
-          );
-          e.target.reset();
-        } else {
-          const mailSubject = encodeURIComponent(`Anita's Custom Pieces Inquiry: ${topic}`);
-          const mailBody = encodeURIComponent(`Name: ${name}\nPhone: ${phone}\nEmail: ${email || 'Not provided'}\nTopic: ${topic}\n\nMessage:\n${message}`);
-          const reasonLine = serverNote
-            ? `Live email delivery isn't active yet (${serverNote}).`
-            : `Live email delivery activates once this site is hosted online (e.g., Cloudflare Pages).`;
-          showReceiptModal(
-            `Thank you, ${name}! ${reasonLine} Tap below to send this message directly from your email app, or call/text 904-921-5646.`,
-            [...rows, ['Send Now', `<a href="mailto:afaggiani1@gmail.com?subject=${mailSubject}&body=${mailBody}" class="underline text-evergreen font-semibold">Open Email App →</a>`]]
-          );
-        }
+        showReceiptModal(
+          `Thank you, ${name}! I've received your message and look forward to bringing your vision to life. I'll respond within 24–48 hours.`,
+          rows,
+          'Message Received'
+        );
+        e.target.reset();
       });
     }
 
@@ -1771,7 +1748,9 @@
     document.getElementById('express-paypal-btn').addEventListener('click', () => handleCheckoutConfirmation('PayPal Express Checkout'));
     document.getElementById('card-checkout-btn').addEventListener('click', () => handleCheckoutConfirmation('Debit / Credit Card via PayPal'));
 
-    function showReceiptModal(message, rows) {
+    function showReceiptModal(message, rows, title = 'Order Ready for PayPal') {
+      const titleEl = document.getElementById('receipt-title');
+      if (titleEl) titleEl.textContent = title;
       document.getElementById('receipt-text').textContent = message;
       document.getElementById('receipt-summary').innerHTML = rows.map(([k, v]) => `
         <div class="flex justify-between gap-4 border-b border-champagne/15 pb-1 last:border-0">

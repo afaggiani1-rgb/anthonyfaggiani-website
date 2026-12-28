@@ -1603,7 +1603,7 @@
       e.target.reset();
     });
 
-    // Simple Contact Section Form (sends to afaggiani1@gmail.com via FormSubmit with mailto fallback)
+    // Simple Contact Section Form (6s timeout so it never hangs, verifies FormSubmit JSON, clean mailto fallback)
     const contactSectionForm = document.getElementById('contact-section-form');
     if (contactSectionForm) {
       contactSectionForm.addEventListener('submit', async (e) => {
@@ -1628,42 +1628,61 @@
           submitBtn.textContent = 'Sending...';
         }
 
+        const isHostedWeb = window.location.protocol === 'https:' || (window.location.protocol === 'http:' && window.location.hostname !== '');
         let sentOnline = false;
-        try {
-          const resp = await fetch('https://formsubmit.co/ajax/afaggiani1@gmail.com', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({
-              name,
-              phone,
-              email: email || 'Not provided',
-              topic,
-              message,
-              _subject: `Anita's Custom Pieces Inquiry: ${topic} (${name})`
-            })
-          });
-          sentOnline = resp.ok;
-        } catch (err) {
-          sentOnline = false;
-        } finally {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Send Message';
+        let serverNote = '';
+
+        if (isHostedWeb) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 6000);
+          try {
+            const resp = await fetch('https://formsubmit.co/ajax/afaggiani1@gmail.com', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                name,
+                phone,
+                email: email || 'Not provided',
+                topic,
+                message,
+                _subject: `Anita's Custom Pieces Inquiry: ${topic} (${name})`,
+                _captcha: 'false'
+              })
+            });
+            const data = await resp.json().catch(() => null);
+            if (resp.ok && data && (data.success === true || data.success === 'true')) {
+              sentOnline = true;
+            } else if (data && data.message) {
+              serverNote = String(data.message);
+            }
+          } catch (err) {
+            sentOnline = false;
+          } finally {
+            clearTimeout(timer);
           }
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Send Message';
         }
 
         if (sentOnline) {
           showReceiptModal(
-            `Thank you, ${name}! Your message has been sent to Anita's Custom Pieces. You can also call or text Anita directly at 904-921-5646.`,
+            `Thank you, ${name}! Your message has been sent directly to afaggiani1@gmail.com. You can also call or text 904-921-5646.`,
             rows
           );
           e.target.reset();
         } else {
           const mailSubject = encodeURIComponent(`Anita's Custom Pieces Inquiry: ${topic}`);
           const mailBody = encodeURIComponent(`Name: ${name}\nPhone: ${phone}\nEmail: ${email || 'Not provided'}\nTopic: ${topic}\n\nMessage:\n${message}`);
+          const reasonLine = serverNote
+            ? `Live email delivery isn't active yet (${serverNote}).`
+            : `Live email delivery activates once this site is hosted online (e.g., Cloudflare Pages).`;
           showReceiptModal(
-            `Thank you, ${name}! Your inquiry is ready to send. Open it in your email app to deliver straight to afaggiani1@gmail.com, or call/text 904-921-5646.`,
-            [...rows, ['Send Via Email', `<a href="mailto:afaggiani1@gmail.com?subject=${mailSubject}&body=${mailBody}" class="underline text-evergreen font-semibold">Open Email App →</a>`]]
+            `Thank you, ${name}! ${reasonLine} Tap below to send this message directly from your email app, or call/text 904-921-5646.`,
+            [...rows, ['Send Now', `<a href="mailto:afaggiani1@gmail.com?subject=${mailSubject}&body=${mailBody}" class="underline text-evergreen font-semibold">Open Email App →</a>`]]
           );
         }
       });
